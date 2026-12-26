@@ -1,0 +1,38 @@
+<!doctype html><html lang="ur" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>کتاب خانہ | Rekhta PDF</title>
+<style>*{box-sizing:border-box}body{background:#f5f1e6;color:#103c35;font:18px/1.9 "Segoe UI",sans-serif;margin:0;display:grid;place-items:center;min-height:100svh}main{width:min(92%,550px);padding:32px;background:#fffef9;border:1px solid #d5d4c4;border-radius:20px;box-shadow:0 20px 55px #25473910}header{font:bold 12px Georgia;letter-spacing:3px;color:#946029}h1{margin:14px 0;font-size:38px}input,button{padding:16px;width:100%;font:inherit;border-radius:10px;border:1px solid #bdbdac;margin:8px 0}input{font:16px Arial}button{color:white;background:#105647;cursor:pointer;border:none}button:disabled{opacity:.55}small{color:#60665b}progress{width:100%;accent-color:#105647}output{display:block;overflow-wrap:anywhere}</style>
+<main><header>REKHTA &nbsp; / &nbsp; PDF</header><h1>کتاب خانہ</h1><form><label>ریختہ پر کھلی کتاب کا لنک درج کریں<input dir=ltr required type=url placeholder="https://www.rekhta.org/ebooks/…"></label><button>مکمل کتاب ڈاؤن لوڈ کریں ↓</button></form><progress hidden></progress><output role=status></output><small>صرف وہ کتاب محفوظ کریں جس کی نقل بنانے کی اجازت ہو۔ یہ ریختہ کی سرکاری سروس نہیں ہے۔</small></main>
+<script>
+const $=q=>document.querySelector(q),statusBox=$('output'),bar=$('progress'),btn=$('button');
+const pending=location.hostname.endsWith('.github.io');
+if(pending){btn.disabled=true;statusBox.textContent='ڈاؤن لوڈ سرور ابھی منسلک نہیں ہے۔'}
+function pdf(n){
+let parts=[],offset=[0],length=0;
+function put(x){parts.push(x);length+=typeof x==='string'?x.length:x.size}
+function obj(...xs){offset.push(length);put((offset.length-1)+' 0 obj\n');xs.forEach(put);put('\nendobj\n')}
+put('%PDF-1.4\n');obj('<< /Type /Catalog /Pages 2 0 R >>');obj('<< /Type /Pages /Count '+n+' /Kids ['+Array.from({length:n},(_,i)=>3+i*3+' 0 R').join(' ')+'] >>');
+return {add(b,w,h){let i=offset.length,c='q '+w+' 0 0 '+h+' 0 0 cm /I Do Q';
+obj('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+w+' '+h+'] /Resources << /XObject << /I '+(i+2)+' 0 R >> >> /Contents '+(i+1)+' 0 R >>');
+obj('<< /Length '+c.length+' >>\nstream\n'+c+'\nendstream');
+obj('<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+b.size+' >>\nstream\n',b,'\nendstream')},
+finish(){let x=length;put('xref\n0 '+offset.length+'\n0000000000 65535 f \n');offset.slice(1).forEach(v=>put(String(v).padStart(10,'0')+' 00000 n \n'));put('trailer\n<< /Size '+offset.length+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF\n');return new Blob(parts,{type:'application/pdf'})}}}
+$('form').onsubmit=async e=>{
+e.preventDefault();if(pending)return;btn.disabled=true;bar.hidden=true;statusBox.textContent='کتاب تلاش ہو رہی ہے…';
+try{
+let url=new URL($('input').value.trim()),slug=url.pathname.match(/^\/ebooks\/([\w-]+)\/?$/)?.[1];
+if(!slug||!['www.rekhta.org','rekhta.org'].includes(url.hostname))throw Error('ریختہ ریڈر کا درست لنک دیں۔');
+async function api(n){let r=await fetch('/api?slug='+slug+'&n='+n);if(!r.ok)throw Error((await r.text()).slice(0,100));return r}
+let {count}=await (await api(0)).json(),doc=pdf(count),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+bar.max=count;bar.value=0;bar.hidden=false;
+for(let i=1;i<=count;i++){
+statusBox.textContent='صفحہ '+i+' / '+count;
+let r=await api(i),b=await r.blob(),size=Number(r.headers.get('X-Size')),m=JSON.parse(await b.slice(0,size).text());
+let im=await createImageBitmap(b.slice(size,b.size,'image/jpeg'));
+let w=+m.PageWidth||Math.max(...m.Sub.map(t=>50*(+t.X2+1))),h=+m.PageHeight||Math.max(...m.Sub.map(t=>50*(+t.Y2+1)));
+if(!(w>0&&h>0&&w*h<40000000))throw Error('Page size error');
+canvas.width=w;canvas.height=h;
+for(let t of m.Sub)ctx.drawImage(im,t.X1*66,t.Y1*66,50,50,t.X2*50,t.Y2*50,50,50);
+im.close();doc.add(await new Promise(done=>canvas.toBlob(done,'image/jpeg',.92)),w,h);bar.value=i;
+if(i<count)await new Promise(done=>setTimeout(done,1000))}
+let a=document.createElement('a');a.href=URL.createObjectURL(doc.finish());a.download=slug+'.pdf';a.textContent='PDF محفوظ کریں';statusBox.replaceChildren(a);a.click()
+}catch(err){statusBox.textContent+=' — '+err.message}finally{btn.disabled=false}}
+</script></html>
